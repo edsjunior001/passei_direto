@@ -1,0 +1,33 @@
+Aqui vão **10 exercícios progressivos de Playwright** para você implementar manualmente na aplicação. Tente usar seletores acessíveis, como `getByRole` e `getByLabel`, em vez de depender de classes CSS.
+
+1. **Criar uma conta local**  
+   Preencha usuário e senha na tela inicial e envie o formulário. Verifique que a página de boas-vindas aparece com o nome informado.
+
+2. **Rejeitar uma senha incorreta**  
+   Crie uma conta, saia e tente entrar com uma senha errada. Confirme que a mensagem de erro aparece e que você continua na tela de acesso.
+
+3. **Manter a sessão após recarregar**  
+   Entre na aplicação e recarregue a página. Verifique que o usuário continua autenticado. Depois, saia e confirme que a tela de login é exibida.
+
+4. **Abrir um módulo de estudo**  
+   Entre na área “Material de estudos”, escolha um módulo e verifique se o visualizador abre o PDF local na página correspondente.
+
+5. **Testar navegação em tela pequena**  
+   Defina um viewport de celular, entre na aplicação e navegue até os materiais. Verifique que o conteúdo continua acessível e não há rolagem horizontal indesejada.
+
+6. **Conferir a lista de simulados**  
+   Abra “Simulados” e verifique que são exibidos dez simulados. Inicie um e confirme que aparecem 45 questões objetivas.
+
+7. **Verificar o embaralhamento**  
+   Inicie o mesmo simulado duas vezes e compare a ordem das questões. Confira também que ambas as tentativas contêm as mesmas questões, sem duplicatas ou ausências. **Dica:** comparar ordens aleatórias pode deixar o teste instável; considere controlar a aleatoriedade no teste ou verificar principalmente o conjunto de questões.
+
+8. **Corrigir respostas objetivas**  
+   Responda algumas questões corretamente e outras incorretamente, finalize o simulado e confira se o resultado identifica os acertos e erros e apresenta as alternativas corretas.
+
+9. **Testar aprovação no limite objetivo**  
+   Monte respostas que totalizem exatamente 60/100, com pelo menos um acerto em cada conteúdo. Complete a parte discursiva com exatamente 18/30. Verifique que o resultado informa aprovação na simulação.
+
+10. **Testar reprovações por critérios diferentes**  
+    Faça duas tentativas: em uma, alcance 60/100 na objetiva, mas zere um conteúdo; na outra, passe na objetiva, mas informe menos de 18/30 na discursiva. Confirme que cada tentativa reprova pela etapa correspondente.
+
+Para evitar interferência entre testes, use um contexto novo ou limpe os dados locais entre os casos. Em cada exercício, escreva primeiro os passos do usuário e depois as verificações esperadas.
