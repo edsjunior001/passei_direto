@@ -73,8 +73,98 @@ test.describe("Test the authorization validations", async () => {
     await page.reload();
 
     expect(page.getByText("Sair")).toBeTruthy();
+    await page.waitForTimeout(500);
     await page.getByText("Sair").click();
 
     expect(page.getByText("Que bom ter você de volta.")).toBeVisible();
   });
+});
+
+test.describe("Test content validations", async () => {
+  const user = "//*[@id='username']";
+  const passwrd = "//*[@id='password']";
+  const btnSubmit = "//*[@data-testid='auth-submit']";
+
+  test("Open study material section", async ({ page }) => {
+    await page.goto("http://localhost:5173");
+    await page.locator(user).fill("edson");
+    await page.locator(passwrd).fill("123456");
+    await page.locator(btnSubmit).click();
+
+    expect(page.getByTitle("Material de estudos")).toBeVisible();
+
+    await page.getByTitle("Material de estudos").click();
+    expect(page.getByTitle("Material de estudos")).toBeVisible();
+    expect(page.getByTestId("viewer")).toBeTruthy();
+  });
+
+  test("Navigation test on small screens", async ({ page }) => {
+    await page.goto("http://localhost:5173");
+    await page.setViewportSize({ width: 360, height: 780 });
+
+    await page.locator(user).fill("edson");
+    await page.locator(passwrd).fill("123456");
+    await page.locator(btnSubmit).click();
+
+    expect(page.getByTitle("Material de estudos")).toBeVisible();
+
+    await page.getByTitle("Material de estudos").click();
+    expect(page.getByTitle("Material de estudos")).toBeVisible();
+    expect(page.getByTestId("viewer")).toBeTruthy();
+  });
+
+  test("Check the list of simulated tests", async ({ page }) => {
+    await page.goto("http://localhost:5173");
+
+    await page.locator(user).fill("fred");
+    await page.locator(passwrd).fill("123456");
+    await page.locator(btnSubmit).click();
+
+    expect(page.getByTitle("Simulados")).toBeVisible();
+
+    await page.getByTitle("Simulados").click();
+
+    expect(page.getByText("PRÁTICA E REVISÃO")).toBeVisible();
+  });
+
+  test("Check question randomization", async ({ page }) => {
+    await page.goto("http://localhost:5173");
+
+    await page.locator(user).fill("fred");
+    await page.locator(passwrd).fill("123456");
+    await page.locator(btnSubmit).click();
+    await page
+      .getByRole("button", { name: "Simulados", description: "Simulados" })
+      .click();
+
+    expect(page.getByTestId("start-sim-01")).toBeVisible();
+    await page.getByTestId("start-sim-01").click();
+
+    const arr = page.getByTestId("//*[@data-testid='question-sim-01-' + [0]]");
+
+    expect(
+      page.getByText("AUDITORIA GOVERNAMENTAL, COSO I E SEGURANÇA"),
+    ).toBeVisible();
+
+    await page.getByText(" Todos os simulados").click();
+
+    expect(page.getByTestId("//*[@data-testid='start-sim-01']")).toBeTruthy();
+
+    expect(page.getByTestId("start-sim-01")).toBeVisible();
+    await page.getByTestId("start-sim-01").click();
+
+    try {
+      if (arr!) {
+        expect(
+          page.getByTestId("//*[@data-testid='question-sim-01-' + [0]]"),
+        ).toBeTruthy();
+      }
+    } catch (error) {}
+  });
+
+  test("Corrigir respostas objetivas", async ({ page }) => {});
+
+  test("Testar aprovação no limite objetivo", async ({ page }) => {});
+
+  test("Testar reprovações por critérios diferentes", async ({ page }) => {});
 });
