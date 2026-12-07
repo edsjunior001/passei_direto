@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import name from "../pages/signup.page";
+
+import { mockExams } from "../src/data/mockExams";
+import type { AnswerLetter } from "../src/data/types";
+import { calculateExamResult } from "../src/quiz";
 
 test.describe("Test the authorization validations", async () => {
   const login = "//*[@id='username']";
@@ -20,7 +25,7 @@ test.describe("Test the authorization validations", async () => {
 
   test("Create local account", async ({ page }) => {
     await page.goto("localhost:5173");
-    await page.locator(login).fill("edson");
+    await name;
     await page.locator(password).fill("123456");
     await page.locator(authSubmit).click();
     expect(page.getByText("Olá, edson.")).toBeTruthy();
@@ -54,7 +59,7 @@ test.describe("Test the authorization validations", async () => {
 
   test("Keep session after loading", async ({ page }) => {
     await page.goto("localhost:5173");
-    await page.evaluate(() => {
+    const pageStorage = await page.evaluate(() => {
       localStorage.setItem(
         "passei-direto.account",
         JSON.stringify({
@@ -69,11 +74,10 @@ test.describe("Test the authorization validations", async () => {
     await page.locator(password).fill("123456");
     await page.locator(authSubmit).click();
     expect(page.getByText("Olá, edson.")).toBeTruthy();
-
+    await page.waitForTimeout(1000);
     await page.reload();
 
     expect(page.getByText("Sair")).toBeTruthy();
-    await page.waitForTimeout(500);
     await page.getByText("Sair").click();
 
     expect(page.getByText("Que bom ter você de volta.")).toBeVisible();
@@ -109,6 +113,7 @@ test.describe("Test content validations", async () => {
     expect(page.getByTitle("Material de estudos")).toBeVisible();
 
     await page.getByTitle("Material de estudos").click();
+    await page.waitForTimeout(1000)
     expect(page.getByTitle("Material de estudos")).toBeVisible();
     expect(page.getByTestId("viewer")).toBeTruthy();
   });
@@ -167,4 +172,138 @@ test.describe("Test content validations", async () => {
   test("Testar aprovação no limite objetivo", async ({ page }) => {});
 
   test("Testar reprovações por critérios diferentes", async ({ page }) => {});
+  async function createAccount(
+    page: import("@playwright/test").Page,
+  ): Promise<void> {
+    await page.goto("localhost:5173");
+    await page.getByLabel("Nome de usuário").fill("Marina");
+    await page.getByLabel("Senha").fill("senha123");
+    await page.getByTestId("auth-submit").click();
+    await expect(
+      page.getByRole("heading", { name: "Olá, Marina." }),
+    ).toBeVisible();
+  }
+
+  async function startFirstSimulation(
+    page: import("@playwright/test").Page,
+  ): Promise<void> {
+    await page.getByRole("button", { name: "Simulados", exact: true }).click();
+    await page.getByTestId("start-sim-01").click();
+    await expect(page.getByTestId("question-sim-01-q01")).toBeAttached();
+  }
+
+  async function fillDiscursiveAnswers(
+    page: import("@playwright/test").Page,
+    score: string,
+  ): Promise<void> {
+    for (const question of mockExams[0].discursive) {
+      await page
+        .locator(`[data-discursive-id="${question.id}"]`)
+        .fill("Resposta técnica de teste.");
+      await page.locator(`[data-score-id="${question.id}"]`).fill(score);
+    }
+  }
+
+  test("corrige a objetiva, aplica mínimos por conteúdo e mostra o gabarito", async ({
+    page,
+  }) => {
+    await createAccount(page);
+    await startFirstSimulation(page);
+
+    for (const question of mockExams[0].questions) {
+      await page
+        .getByTestId(`question-${question.id}`)
+        .locator(`input[value="${question.correctAnswer}"]`)
+        .check();
+    }
+    await fillDiscursiveAnswers(page, "15");
+    await page.getByTestId("finish-quiz").click();
+
+    await expect(page.getByTestId("result-status")).toHaveText(
+      "Aprovado na simulação",
+    );
+    await expect(page.getByTestId("objective-status")).toHaveText("Aprovado");
+    await expect(page.getByTestId("review-question")).toHaveCount(45);
+    await expect(page.getByTestId("review-correct-answer")).toHaveCount(45);
+    await expect(page.locator(".review-correct")).toHaveCount(45);
+    await expect(
+      page.getByText("Ver espelho de resposta").first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Sobre este resultado de treino"),
+    ).toBeVisible();
+    await expect(page.getByText(/conferidos no Anexo III/)).toBeVisible();
+    await expect(
+      page.getByText(/prova de títulos \(6,5 pontos, classificatória\)/),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Exige no mínimo 18/30 pontos. Nota autodeclarada."),
+    ).toBeVisible();
+  });
+
+  test("aprova exatamente nos limites de 60 por cento e 18 pontos", async ({
+    page,
+  }) => {
+    await createAccount(page);
+    await startFirstSimulation(page);
+
+    const correctBySubject = {
+      portuguese: 10,
+      logical: 5,
+      municipal: 9,
+      specific: 7,
+    };
+    const selectedBySubject = {
+      portuguese: 0,
+      logical: 0,
+      municipal: 0,
+      specific: 0,
+    };
+
+    for (const question of mockExams[0].questions) {
+      if (
+        selectedBySubject[question.subject] >=
+        correctBySubject[question.subject]
+      )
+        continue;
+      await page
+        .getByTestId(`question-${question.id}`)
+        .locator(`input[value="${question.correctAnswer}"]`)
+        .check();
+      selectedBySubject[question.subject] += 1;
+    }
+
+    await fillDiscursiveAnswers(page, "9");
+    await page.getByTestId("finish-quiz").click();
+
+    await expect(page.getByTestId("objective-points")).toHaveText("60");
+    await expect(page.getByTestId("discursive-points")).toHaveText(
+      "Discursiva: 18/30",
+    );
+    await expect(page.getByTestId("result-status")).toHaveText(
+      "Aprovado na simulação",
+    );
+  });
+
+  test("reprova quem zera um conteúdo, mesmo atingindo o percentual total", async ({
+    page,
+  }) => {
+    await createAccount(page);
+    await startFirstSimulation(page);
+
+    for (const question of mockExams[0].questions) {
+      if (question.subject === "municipal") continue;
+      await page
+        .getByTestId(`question-${question.id}`)
+        .locator(`input[value="${question.correctAnswer}"]`)
+        .check();
+    }
+    await fillDiscursiveAnswers(page, "15");
+    await page.getByTestId("finish-quiz").click();
+
+    await expect(page.getByTestId("objective-status")).toHaveText("Reprovado");
+    await expect(page.getByTestId("result-status")).toHaveText(
+      "Reprovado nesta simulação",
+    );
+  });
 });
