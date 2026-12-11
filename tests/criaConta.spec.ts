@@ -5,6 +5,7 @@ import url from "../pages/signup.page";
 import loginPage from "../pages/signup.page";
 import msgIncorrectPassword from "../pages/signup.page";
 import btnLogout from "../pages/signup.page";
+import content from "../pages/signup.page"
 
 import { mockExams } from "../src/data/mockExams";
 import type { AnswerLetter } from "../src/data/types";
@@ -13,7 +14,7 @@ import { calculateExamResult } from "../src/quiz";
 async function createAccount(
   page: import("@playwright/test").Page,
 ): Promise<void> {
-  await signupPage.user(page);
+  signupPage.user(page);
 
   const { fldName, fldPassword, btnAuthSubmit, txtGeeting } =
     signupPage.user(page);
@@ -26,30 +27,41 @@ async function createAccount(
   await page.waitForTimeout(1000);
 }
 async function userLogin(page: import("@playwright/test").Page): Promise<void> {
-  await signupPage.user(page);
-  const { txtGeeting } = signupPage.user(page);
 
-  await loginPage.login(page);
+  loginPage.login(page);
   const { fldName, fldPassword, btnLogin, txtWelcomeBack } =
     loginPage.login(page);
 
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "passei-direto.account",
+      JSON.stringify({
+        username: "edson",
+        salt: "fqV2h4WAvIXMO7z/3BpSMQ==",
+        passwordHash: "M8qV6nAJdy+grzxoeWS6nmSofV/eKrTpWoXnWm+bupM=",
+      }),
+    );
+  });
+  await page.waitForTimeout(800);
+  await page.reload();
   expect(txtWelcomeBack).toBeVisible();
   await fldName.fill("edson");
   await fldPassword.fill("123456");
   await page.waitForTimeout(1000);
   expect(btnLogin).toBeEnabled();
   await btnLogin.click();
-  expect(txtGeeting).toBeTruthy();
+
 }
 
 test.describe("Test the authorization validations", async () => {
-  test("Check page title ", async ({ page }) => {
+  test("Signup test ", async ({ page }) => {
     await expect(txtTitle.appTitle(page)).toBeHidden();
-  });
-  
-    test("Login successfully", async ({ page }) => {
+    await createAccount(page)
 
-    
+  });
+
+  test("Login successfully", async ({ page }) => {
+
     await url.pageUrl(page);
     await createAccount(page);
     expect(btnLogout.logout(page)).toBeTruthy();
@@ -59,9 +71,9 @@ test.describe("Test the authorization validations", async () => {
   });
 
   test("Reject incorrect password", async ({ page }) => {
-  await loginPage.login(page);
-  const { fldName, fldPassword, btnLogin, txtWelcomeBack } =
     loginPage.login(page);
+    const { fldName, fldPassword, btnLogin, txtWelcomeBack } =
+      loginPage.login(page);
 
     await url.pageUrl(page);
     await createAccount(page);
@@ -71,122 +83,113 @@ test.describe("Test the authorization validations", async () => {
 
     await fldName.fill("edson")
     await fldPassword.fill("senha123")
+    await btnLogin.click();
 
     await msgIncorrectPassword.safetyValidation(page).isVisible();
     await expect(msgIncorrectPassword.safetyValidation(page)).toBeVisible();
     await page.waitForTimeout(1000);
   });
 
-    // test("Keep session after loading", async ({ page }) => {
-    //   await page.goto("localhost:5173");
-    //   const pageStorage = await page.evaluate(() => {
-    //     localStorage.setItem(
-    //       "passei-direto.account",
-    //       JSON.stringify({
-    //         username: "edson",
-    //         salt: "fqV2h4WAvIXMO7z/3BpSMQ==",
-    //         passwordHash: "M8qV6nAJdy+grzxoeWS6nmSofV/eKrTpWoXnWm+bupM=",
-    //       }),
-    //     );
-    //   });
+  test("Keep session after loading", async ({ page }) => {
 
-    //   await page.locator(login).fill("edson");
-    //   await page.locator(password).fill("123456");
-    //   await page.locator(authSubmit).click();
-    //   expect(page.getByText("Olá, edson.")).toBeTruthy();
-    //   await page.waitForTimeout(1000);
-    //   await page.reload();
+    loginPage.login(page);
+    const { txtWelcomeBack } =
+      loginPage.login(page);
 
-    //   expect(page.getByText("Sair")).toBeTruthy();
-    //   await page.getByText("Sair").click();
+    await url.pageUrl(page)
 
-    //   expect(page.getByText("Que bom ter você de volta.")).toBeVisible();
-    // });
-  // });
+    await userLogin(page)
+    await page.waitForTimeout(1000);
+    await page.reload();
+    await page.waitForTimeout(1000);
+    expect(btnLogout.logout(page)).toBeTruthy();
+    await btnLogout.logout(page).click();
 
-  // test.describe("Test content validations", async () => {
-  //   const user = "//*[@id='username']";
-  //   const passwrd = "//*[@id='password']";
-  //   const btnSubmit = "//*[@data-testid='auth-submit']";
+    expect(txtWelcomeBack).toBeVisible();
+  });
+});
 
-  //   test("Open study material section", async ({ page }) => {
-  //     await page.goto("http://localhost:5173");
-  //     await page.locator(user).fill("edson");
-  //     await page.locator(passwrd).fill("123456");
-  //     await page.locator(btnSubmit).click();
+test.describe("Test content validations", async () => {
+  const user = "//*[@id='username']";
+  const passwrd = "//*[@id='password']";
+  const btnSubmit = "//*[@data-testid='auth-submit']";
 
-  //     expect(page.getByTitle("Material de estudos")).toBeVisible();
+  test("Open study material section", async ({ page }) => {
+    content.contentValidation(page);
+    const { btnMaterial, vwMaterial } = content.contentValidation(page)
 
-  //     await page.getByTitle("Material de estudos").click();
-  //     await page.waitForTimeout(1000);
-  //     expect(page.getByTitle("Material de estudos")).toBeVisible();
-  //     expect(page.getByTestId("viewer")).toBeTruthy();
-  //   });
+    await url.pageUrl(page)
+    await userLogin(page)
 
-  //   test("Navigation test on small screens", async ({ page }) => {
-  //     await page.goto("http://localhost:5173");
-  //     await page.setViewportSize({ width: 360, height: 780 });
+    expect(btnMaterial).toBeVisible();
 
-  //     await page.locator(user).fill("edson");
-  //     await page.locator(passwrd).fill("123456");
-  //     await page.locator(btnSubmit).click();
+    await btnMaterial.click();
+    await page.waitForTimeout(1000);
+    expect(btnMaterial).toBeVisible();
+    expect(vwMaterial).toBeTruthy();
+  });
 
-  //     expect(page.getByTitle("Material de estudos")).toBeVisible();
+  test("Navigation test on small screens", async ({ page }) => {
+    content.contentValidation(page);
+    const { btnMaterial, vwMaterial } = content.contentValidation(page)
+    await url.pageUrl(page)
+    await page.setViewportSize({ width: 360, height: 780 });
 
-  //     await page.getByTitle("Material de estudos").click();
-  //     await page.waitForTimeout(1000);
-  //     expect(page.getByTitle("Material de estudos")).toBeVisible();
-  //     expect(page.getByTestId("viewer")).toBeTruthy();
-  //   });
+    await userLogin(page)
 
-  //   test("Check the list of simulated tests", async ({ page }) => {
-  //     await page.goto("http://localhost:5173");
+    expect(btnMaterial).toBeVisible();
 
-  //     await page.locator(user).fill("fred");
-  //     await page.locator(passwrd).fill("123456");
-  //     await page.locator(btnSubmit).click();
+    await btnMaterial.click();
+    await page.waitForTimeout(1000);
+    expect(btnMaterial).toBeVisible();
+    expect(btnMaterial).toBeTruthy();
+  });
 
-  //     expect(page.getByTitle("Simulados")).toBeVisible();
+  test("Check the list of simulated tests", async ({ page }) => {
+    content.contentValidation(page);
+    const { btnSimulatedTests, titleSimTest } = content.contentValidation(page)
+    await url.pageUrl(page)
 
-  //     await page.getByTitle("Simulados").click();
+    await userLogin(page)
+    expect(btnSimulatedTests).toBeVisible();
+    await btnSimulatedTests.click();
+    expect(titleSimTest).toBeVisible();
+  });
 
-  //     expect(page.getByText("PRÁTICA E REVISÃO")).toBeVisible();
-  //   });
+  test("Check question randomization", async ({ page }) => {
+    content.contentValidation(page);
+    const { btnSimulatedTests, titleSimTest, simQuestion, titleSimSubject, arrQuestions } = content.contentValidation(page)
+    await url.pageUrl(page)
 
-  //   test("Check question randomization", async ({ page }) => {
-  //     await page.goto("http://localhost:5173");
+    await userLogin(page)
+    await page
+      .getByRole("button", { name: "Simulados", description: "Simulados" })
+      .click();
 
-  //     await page.locator(user).fill("fred");
-  //     await page.locator(passwrd).fill("123456");
-  //     await page.locator(btnSubmit).click();
-  //     await page
-  //       .getByRole("button", { name: "Simulados", description: "Simulados" })
-  //       .click();
+    expect(simQuestion).toBeVisible();
+    await simQuestion.click();
 
-  //     expect(page.getByTestId("start-sim-01")).toBeVisible();
-  //     await page.getByTestId("start-sim-01").click();
+    const arr = arrQuestions;
 
-  //     const arr = page.getByTestId("//*[@data-testid='question-sim-01-' + [0]]");
+    expect(
+      titleSimSubject,
+    ).toBeVisible();
 
-  //     expect(
-  //       page.getByText("AUDITORIA GOVERNAMENTAL, COSO I E SEGURANÇA"),
-  //     ).toBeVisible();
+    await page.getByText(" Todos os simulados").click();
 
-  //     await page.getByText(" Todos os simulados").click();
+    expect(page.getByTestId("//*[@data-testid='start-sim-01']")).toBeTruthy();
 
-  //     expect(page.getByTestId("//*[@data-testid='start-sim-01']")).toBeTruthy();
+    expect(simQuestion).toBeVisible();
+    await simQuestion.click();
 
-  //     expect(page.getByTestId("start-sim-01")).toBeVisible();
-  //     await page.getByTestId("start-sim-01").click();
-
-  //     try {
-  //       if (arr!) {
-  //         expect(
-  //           page.getByTestId("//*[@data-testid='question-sim-01-' + [0]]"),
-  //         ).toBeTruthy();
-  //       }
-  //     } catch (error) {}
-  //   });
+    try {
+      if (arr!) {
+        expect(
+          arrQuestions,
+        ).toBeTruthy();
+      }
+    } catch (error) { }
+  });
 
   //   test("Corrigir respostas objetivas", async ({ page }) => {});
 
