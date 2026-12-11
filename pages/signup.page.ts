@@ -52,9 +52,5 @@ export default {
 
     return {btnMaterial, vwMaterial, btnSimulatedTests, titleSimTest, simQuestion, titleSimSubject, arrQuestions};
 
-    /**
-     *     
-         expect(page.getByTestId("viewer")).toBeTruthy();
-     */
   },
 };
